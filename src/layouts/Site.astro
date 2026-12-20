@@ -1,0 +1,39 @@
+---
+import '@fontsource-variable/source-sans-3';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '../styles/site.css';
+import { paper } from '../site.js';
+const { title, description } = Astro.props.frontmatter;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="description" content={description}/>
+  <title>{title}</title>
+</head>
+<body id="top">
+  <nav aria-label="Article">
+    <a class="brand" href="#top">smolvla-editor</a>
+    <a href="#grasp">Grasp</a><a href="#patches">Patches</a><a href="#results">Results</a><a href="#limits">Limits</a>
+    <a class="pdf" href={paper}>Paper ↗</a>
+  </nav>
+  <header><div class="wrap">
+    <h1><span>Patch, Don’t Retrain:</span>Can LLM Agents Program the Weights of a Complex Robot Policy?</h1>
+  </div></header>
+  <section class="meta" aria-label="Paper details">
+    <div class="wrap">
+      <div><b>Paper authors</b>Denis Koterov<br/>Anukriti Singh<br/>Kasra Torshizi<br/>Pratap Tokekar</div>
+      <div><b>Research area</b>Robotics<br/>Vision–language–action</div>
+      <div><b>Submitted</b>December 7, 2026<br/><a href="https://arxiv.org/abs/2612.10458">arXiv:2612.10458 ↗</a></div>
+    </div>
+  </section>
+  <main class="wrap"><slot/></main>
+  <footer class="wrap">
+    <b>Source</b>
+    <p>Interactive reading guide to <a href={paper}>Koterov et al. (2026)</a>. The grasp frames and placement maps come from Figures 1 and 4. The checkpoint explorer uses Table I. The channel diagram is an illustration of the operation described in Section IV-A.</p>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>

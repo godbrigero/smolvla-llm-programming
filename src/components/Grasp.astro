@@ -1,0 +1,42 @@
+---
+import {home,paper} from '../site.js'
+---
+<figure class="grasp">
+  <div class="pair">
+    {['Original policy','Edited policy'].map((label,i)=>
+      <div>
+        <div class="label">{label}</div>
+        <div class="frame"><img src={home+'grasp.jpg'} alt={i?'The edited policy closes near the center and lifts the block.':'The original gripper pushes the block away.'}/></div>
+      </div>
+    )}
+  </div>
+  <div class="tabs" role="group" aria-label="Time since gripper starts closing">
+    {['Closing','+0.5 s','+1 s','+4 s'].map((t,i)=><button aria-pressed={i===0}>{t}</button>)}
+  </div>
+  <p id="moment" aria-live="polite">As the fingers close, the edited gripper is 0.97 cm off center, compared with 2.25 cm for the original.</p>
+  <figcaption>Choose a time to compare the same placement. Four recorded frames per policy from <a href={paper+'#page=1'}>Figure 1</a>.</figcaption>
+</figure>
+<style>
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.label{font-size:14px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;margin-bottom:7px}
+.frame{aspect-ratio:201/115;overflow:hidden;position:relative}
+.frame img{position:absolute;max-width:none;width:428%;height:auto;left:var(--x,-17%);top:-18.3%}
+.pair>div+div img{top:-122%}
+#moment{font-size:17px;text-align:center;margin:14px 0 6px;min-height:2.7em}
+@media(max-width:540px){.pair{gap:6px}.label{font-size:13px}}
+</style>
+<script>
+const frames = ['-17%','-119.4%','-222%','-324.4%'];
+const lines = [
+ 'As the fingers close, the edited gripper is 0.97 cm off center, compared with 2.25 cm for the original.',
+ 'Half a second later, the original fingers are pushing the block sideways. The edited fingers close around it.',
+ 'At one second, the edited gripper holds the block between its fingers. The original grip has slipped.',
+ 'Four seconds later, the original block is still on the table. The edited arm has lifted it.'
+];
+const buttons = document.querySelectorAll('.grasp button');
+buttons.forEach((b,i)=>b.addEventListener('click',()=>{
+  buttons.forEach(t=>t.setAttribute('aria-pressed',String(b===t)));
+  document.querySelector<HTMLElement>('.pair')!.style.setProperty('--x',frames[i]);
+  document.getElementById('moment')!.textContent=lines[i];
+}));
+</script>

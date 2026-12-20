@@ -1,0 +1,83 @@
+---
+layout: ../layouts/Site.astro
+title: "Patch, Don’t Retrain: Can LLM Agents Program the Weights of a Complex Robot Policy?"
+description: Compare SmolVLA grasps before and after ten direct weight edits and explore how the patches changed success and jitter.
+---
+import Guide from '../components/Guide.astro'
+import Align from '../components/Align.astro'
+import Tune from '../components/Tune.astro'
+import Grasp from '../components/Grasp.astro'
+import Padding from '../components/Padding.astro'
+import Results from '../components/Results.astro'
+import { home, paper } from '../site.js'
+
+<aside>
+  <b>TL;DR</b>
+  <p>A robot arm sees a yellow block, closes its gripper slightly off center and pushes the block away. Can an LLM agent fix the grasp by editing the robot’s neural network directly?</p>
+  <p>In simulation, ten patches changed about <strong>0.5% of SmolVLA’s weights</strong> without backpropagation. Successful grasps rose from <strong>15 to 49 out of 60 held-out trials</strong>. Mean action jitter fell from 0.85 to 0.21.</p>
+  <p>The edits helped the robot use information it already had. They gave no clear improvement when the robot had to pick up a cup by its handle.</p>
+</aside>
+
+<Guide />
+
+<Grasp />
+
+<h2 id="grasp">What counts as a successful grasp?</h2>
+
+The researchers started with a 450-million-parameter SmolVLA model fine-tuned on 20 demonstrations. In the MuJoCo simulator, an SO-101 arm had to lift a yellow block **five centimeters** and hold it there for **one second**.
+
+The arm plans 50 actions at a time. As it moves, the camera sees a new scene, and the next plan starts from a different position. A small error in the first plan can change every plan that follows.
+
+That feedback makes a repair hard to verify. A smoother command on a recorded image tells us little about whether the fingers will actually close around the block. The agents had to run the robot again.
+
+<h2 id="patches">How do you edit a grasp?</h2>
+
+A lead agent identified failures and assigned them to builders. Each builder proposed a change to the existing weights. An independent checker tried to disprove the builder’s claim on other placements. The lead then chose which patches to keep.
+
+Over four days, the agents proposed **66 candidate patches** across eleven rounds. Ten made it into the final policy. Three discoveries explain much of the difference.
+
+### 1. Why did the wrist shake?
+
+The model reads 32 action channels, but only six carried supervised actions during training. The remaining 26 started as noise. The model kept reading those channels as it refined its plan. The first patch zeroed the weights that read them.
+
+<Padding />
+
+### 2. Which sides should the fingers grip?
+
+The “cube” was actually a **3.49 × 2.86 cm** block. Successful grasps closed across a particular pair of faces. A simple classifier could identify the face pair from the model’s visual features with 99% cross-validated accuracy. Yet a quarter turn of the block produced only about one seventh of the wrist rotation needed.
+
+<Align />
+
+The agents routed that orientation signal into the part of the network controlling wrist roll. After a follow-up edit, the arm chose the wrong faces in the first action chunk on **6 of 160** fresh placements, down from **18 of 160**.
+
+### 3. Why did the correction go too far?
+
+The grasp point sits 1.2 cm away from the wrist’s rotation axis. Turning the wrist also moves the fingers sideways. A builder compensated for that displacement, but the checker saw the arm overshoot.
+
+<Tune />
+
+The robot retained some of the previous correction each time it replanned. Applying the full offset again made the corrections accumulate. The lead scaled the patch to **62.5%** of its original strength. [See the checker’s test in Figure 6.](https://arxiv.org/pdf/2612.10458#page=5)
+
+<h2 id="results">Which patches made a difference?</h2>
+
+The researchers reserved 30 block placements for evaluation. They tried each one twice, once with shadows and once without. Explore the checkpoints below to see when the gains appeared.
+
+<Results />
+
+The last three checkpoints all scored **49/60**. The total hides a small difference. The final policy gained one success with shadows on and lost one with shadows off, compared with the previous checkpoint.
+
+<figure>
+  <a href={home+'outcomes.png'}><img src={home+'outcomes.png'} loading="lazy" width="1270" height="565" alt="Block placements before and after editing. The edited policy succeeds under both lighting conditions at many more positions, but failures remain near the edges and center."/></a>
+  <figcaption>Each rectangle shows a block’s position and angle. Green means both lighting conditions succeeded, red means both failed, and split colors mean one succeeded. These maps include training placements as well as held-out ones. <a href={paper+'#page=4'}>Figure 4</a> · <a href={home+'outcomes.png'}>Enlarge</a></figcaption>
+</figure>
+
+<h2 id="limits">What couldn’t the agents fix?</h2>
+
+The arm still missed blocks beyond its trained workspace. With a cup, the researchers found no clear evidence that the edits improved handle grasps. Their hypothesis is that editing works best when the model already contains the information and movements the task requires.
+
+A small hardware trial produced some grasps where the original policy missed. The **49/60** result comes from simulation, with one seed and one starting checkpoint. The study leaves open how well the method generalizes and whether it costs less than fine-tuning.
+
+<details>
+  <summary>How much computation did the search use?</summary>
+  <p>The authors report about 22.7 million tokens and 1,100 simulated evaluation episodes. The search used Claude Opus 5.5 and roughly 40 sub-agents and checkers. A direct comparison with fine-tuning at the same budget is planned.</p>
+</details>

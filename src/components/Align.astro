@@ -1,0 +1,65 @@
+<figure class="panel lab" id="align">
+  <div class="label">Experiment 1 of 3 · Top view</div>
+  <h4>Which faces will the fingers touch?</h4>
+  <p>The block has turned a quarter turn. Try closing the gripper once, then turn the wrist until both jaws meet the green edges.</p>
+  <svg viewBox="-195 -139 390 278" role="img" aria-label="Top view of a rectangular block with the desired contact edges marked in green and a rotating pair of gripper jaws">
+    <defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#d1dfd9"/></pattern></defs>
+    <rect x="-195" y="-139" width="390" height="278" fill="url(#grid)"/>
+    <circle r="109" fill="none" stroke="#acb9b5" stroke-dasharray="3 5"/>
+    <g id="block">
+      <rect x="-62.82" y="-51.48" width="125.64" height="102.96" rx="3" fill="#f7d678" stroke="#ac8023"/>
+      <path d="M-62 -51.48H62M-62 51.48H62" stroke="#087852" stroke-width="5"/>
+      <text text-anchor="middle" y="5" fill="#644917" font-size="14">3.49 × 2.86 cm</text>
+    </g>
+    <g id="wrist">
+      {[-1,1].map(sign=><g transform={'scale(1 '+sign+')'}>
+        <g class="jaw">
+          <path d="M-65 0H65V12H15L10 26H-10L-15 12H-65Z" fill="#485569"/>
+          <path d="M-63 1.5H63" stroke="#95b5dc" stroke-width="3"/>
+          <circle cy="8" r="3" fill="#d7e2eb"/>
+        </g>
+      </g>)}
+    </g>
+  </svg>
+  <div class="slider"><label for="roll">Wrist angle</label><input type="range" min="0" max="180" value="0" step="5" id="roll"/><output for="roll">0°</output></div>
+  <div class="tools"><button class="action">Close gripper</button><button class="secondary">Turn block 45°</button><button class="reset">Reset</button></div>
+  <div class="feedback" aria-live="polite">The yellow rectangle is longer in one direction. Look for the two parallel green edges.</div>
+  <a hidden href="#tune">Next · Tune the correction ↓</a>
+  <figcaption>Geometry exercise using the paper’s block dimensions. The jaws stop at first contact. This checks alignment only, without friction or lift physics.</figcaption>
+</figure>
+<script>
+{
+const lab=document.querySelector('#align')!;
+const roll=lab.querySelector('input')!;
+const feedback=lab.querySelector('.feedback')!;
+const next=lab.querySelector('a')!;
+let angle=90, closed=false;
+const close=lab.querySelector<HTMLButtonElement>('.action')!;
+function render(){
+  const wrist=Number(roll.value);
+  const delta=Math.abs(wrist-angle);
+  const gap=Math.min(delta,180-delta);
+  const r=gap*Math.PI/180;
+  const reach=51.48*Math.cos(r)+62.82*Math.sin(r);
+  lab.querySelector('#block')!.setAttribute('transform','rotate('+angle+')');
+  lab.querySelector('#block text')!.setAttribute('transform','rotate('+(-angle)+') scale(.84)');
+  lab.querySelector('#wrist')!.setAttribute('transform','rotate('+wrist+')');
+  lab.querySelectorAll('.jaw').forEach(j=>j.setAttribute('transform','translate(0 '+(closed?reach:99)+')'));
+  lab.querySelector('output')!.textContent=wrist+'°';
+  close.textContent=closed?'Open gripper':'Close gripper';
+  feedback.textContent=!closed?(gap?'The jaws are '+gap+'° from parallel with the green edges.':'The jaws are aligned. Close them to check contact.'):
+    gap===90?'The jaws meet the short edges, 3.49 cm apart. Turn the wrist a quarter turn and try again.':
+    gap?'A corner meets each jaw first. Rotate the wrist another '+gap+'° toward the green edges.':
+    'Both jaws meet the long edges, 2.86 cm apart. This is the narrower span. The model had to use visual orientation to choose it.';
+  if(closed&&!gap){next.hidden=false;document.dispatchEvent(new CustomEvent('experiment',{detail:{id:'align',done:true}}))}
+}
+roll.oninput=()=>{closed=false;render()};
+close.onclick=()=>{closed=!closed;render()};
+lab.querySelector<HTMLButtonElement>('.secondary')!.onclick=()=>{angle=(angle+45)%180;closed=false;render()};
+lab.querySelector<HTMLButtonElement>('.reset')!.onclick=()=>{
+  angle=90;closed=false;roll.value='0';next.hidden=true;render();
+  document.dispatchEvent(new CustomEvent('experiment',{detail:{id:'align',done:false}}));
+};
+render();
+}
+</script>

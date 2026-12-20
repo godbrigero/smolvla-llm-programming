@@ -1,0 +1,33 @@
+<figure class="panel padding">
+  <div class="label">Action input · 32 channels</div>
+  <div class="channels" aria-hidden="true">{Array.from({length:32},(_,i)=><span>{i<6?'✓':'~'}</span>)}</div>
+  <div class="key"><strong>6 supervised</strong> <span>26 padded</span></div>
+  <pre><code>W["action_in_proj"][:, 6:32] = 0</code></pre>
+  <button class="action" aria-pressed="false">Apply padding patch</button>
+  <p aria-live="polite">Original · 0.85 mean jitter · 15/60 grasps</p>
+  <figcaption>Switch between the two reported checkpoints. The symbols show which inputs the projection reads. They are schematic, not measured weights.</figcaption>
+</figure>
+<style>
+.padding{text-align:center}
+.channels{display:grid;grid-template-columns:repeat(32,1fr);gap:2px;margin:18px 0 6px}
+.channels span{background:#f8e3dd;color:#973e29;padding:6px 0}
+.patched .channels span:nth-child(n+7){background:#eff1f4;color:#636971}
+.channels span:nth-child(-n+6){background:#dbece2;color:var(--green)}
+.key{display:flex;justify-content:space-between;font-size:15px}
+.key strong{color:var(--green)}
+pre{white-space:pre-wrap;font-size:clamp(12px,3.2vw,16px);margin:22px 0}
+.patched code{background:#e3f3ea;color:var(--green)}
+.padding p{margin:12px 0;font-weight:600}
+@media(max-width:560px){.channels{grid-template-columns:repeat(16,1fr)}}
+</style>
+<script>
+const box=document.querySelector('.padding')!;
+const button=box.querySelector('button')!;
+button.onclick=()=>{
+  const edited=box.classList.toggle('patched');
+  button.setAttribute('aria-pressed',String(edited));
+  button.textContent=edited?'Undo padding patch':'Apply padding patch';
+  box.querySelectorAll('span:nth-child(n+7)').forEach(s=>s.textContent=edited?'0':'~');
+  box.querySelector('p')!.textContent=edited?'Padding · 0.18 mean jitter · 29/60 grasps':'Original · 0.85 mean jitter · 15/60 grasps';
+};
+</script>
