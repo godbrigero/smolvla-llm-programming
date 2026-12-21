@@ -24,15 +24,19 @@ const { title, description } = Astro.props.frontmatter;
   </div></header>
   <section class="meta" aria-label="Paper details">
     <div class="wrap">
-      <div><b>Paper authors</b>Denis Koterov<br/>Anukriti Singh<br/>Kasra Torshizi<br/>Pratap Tokekar</div>
-      <div><b>Research area</b>Robotics<br/>Vision–language–action</div>
-      <div><b>Submitted</b>December 7, 2026<br/><a href="https://arxiv.org/abs/2612.10458">arXiv:2612.10458 ↗</a></div>
+      <div>
+        <b>Paper authors</b>
+        <ul class="authors">
+          <li><a href="https://github.com/godbrigero">Denis Koterov</a></li>
+          <li><a href="https://anukritisinghh.github.io/">Anukriti Singh</a></li>
+          <li><a href="https://ktorsh.github.io/">Kasra Torshizi</a></li>
+          <li><a href="https://tokekar.com/">Pratap Tokekar</a></li>
+        </ul>
+      </div>
     </div>
   </section>
   <main class="wrap"><slot/></main>
   <footer class="wrap">
-    <b>Source</b>
-    <p>Interactive reading guide to <a href={paper}>Koterov et al. (2026)</a>. The grasp frames and placement maps come from Figures 1 and 4. The checkpoint explorer uses Table I. The channel diagram is an illustration of the operation described in Section IV-A.</p>
     <a href="#top">Back to top ↑</a>
   </footer>
 </body>

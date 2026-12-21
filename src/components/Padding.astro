@@ -1,22 +1,24 @@
-<figure class="panel padding">
-  <div class="label">Action input · 32 channels</div>
+<figure class="panel padding lab" id="padding">
+  <div class="label">Illustration 3 · Action-input connections</div>
+  <h4>The connections the agent removed</h4>
   <div class="channels" aria-hidden="true">{Array.from({length:32},(_,i)=><span>{i<6?'✓':'~'}</span>)}</div>
   <div class="key"><strong>6 supervised</strong> <span>26 padded</span></div>
-  <pre><code>W["action_in_proj"][:, 6:32] = 0</code></pre>
-  <button class="action" aria-pressed="false">Apply padding patch</button>
-  <p aria-live="polite">Original · 0.85 mean jitter · 15/60 grasps</p>
-  <figcaption>Switch between the two reported checkpoints. The symbols show which inputs the projection reads. They are schematic, not measured weights.</figcaption>
+  <pre><code>W["model.action_in_proj.weight"][:, 6:32] = 0</code></pre>
+  <button class="action" aria-pressed="false">Show the agent’s patch</button>
+  <p class="metrics" aria-live="polite">Original: 15/60 reserved grasps; jitter 0.847 on 20 shadow-on selection rollouts.</p>
+  <a href="#choose">Next · Compare checkpoints ↓</a>
+  <figcaption>The toggle illustrates zeroing the 26 padded input columns and displays recorded evaluation results. The channel symbols are schematic; this page does not run the model.</figcaption>
 </figure>
 <style>
 .padding{text-align:center}
 .channels{display:grid;grid-template-columns:repeat(32,1fr);gap:2px;margin:18px 0 6px}
 .channels span{background:#f8e3dd;color:#973e29;padding:6px 0}
 .patched .channels span:nth-child(n+7){background:#eff1f4;color:#636971}
-.channels span:nth-child(-n+6){background:#dbece2;color:var(--green)}
+.channels span:nth-child(-n+6){background:#e5e1da;color:var(--accent)}
 .key{display:flex;justify-content:space-between;font-size:15px}
-.key strong{color:var(--green)}
-pre{white-space:pre-wrap;font-size:clamp(12px,3.2vw,16px);margin:22px 0}
-.patched code{background:#e3f3ea;color:var(--green)}
+.key strong{color:var(--accent)}
+pre{white-space:pre-wrap;font-size:clamp(11px,2.8vw,16px);margin:22px 0}
+.patched code{background:#fff1f1;color:var(--accent)}
 .padding p{margin:12px 0;font-weight:600}
 @media(max-width:560px){.channels{grid-template-columns:repeat(16,1fr)}}
 </style>
@@ -26,8 +28,8 @@ const button=box.querySelector('button')!;
 button.onclick=()=>{
   const edited=box.classList.toggle('patched');
   button.setAttribute('aria-pressed',String(edited));
-  button.textContent=edited?'Undo padding patch':'Apply padding patch';
+  button.textContent=edited?'Show original connections':'Show the agent’s patch';
   box.querySelectorAll('span:nth-child(n+7)').forEach(s=>s.textContent=edited?'0':'~');
-  box.querySelector('p')!.textContent=edited?'Padding · 0.18 mean jitter · 29/60 grasps':'Original · 0.85 mean jitter · 15/60 grasps';
+  box.querySelector('.metrics')!.textContent=edited?'Padding patch: 29/60 reserved grasps; jitter 0.169 on 20 shadow-on selection rollouts.':'Original: 15/60 reserved grasps; jitter 0.847 on 20 shadow-on selection rollouts.';
 };
 </script>

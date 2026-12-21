@@ -1,44 +1,38 @@
 <figure id="tune" class="lab panel">
-  <div class="label">Experiment 2 of 3 · Replanning</div>
-  <h4>Can you stop the overshoot?</h4>
-  <p>Imagine the arm needs to move sideways by 1 cm. It keeps 60% of the first correction and adds the same command again. Predict where the second plan will land.</p>
-  <div class="tools predict">
-    {['Short of target','On target','Past target'].map(t=><button class="secondary" aria-pressed="false">{t}</button>)}
-  </div>
-  <div class="feedback" aria-live="polite">Start with the full 1 cm command. Choose a prediction to reveal the second plan.</div>
+  <div class="label">Illustration 2 · Position correction</div>
+  <h4>Why the agent reduced the correction</h4>
+  <p>Move the slider to see how a smaller correction can avoid overshoot. This simplified example targets a 1 cm shift and carries 60% of the first correction into the second plan.</p>
+  <div class="feedback" aria-live="polite">At full strength, the second plan overshoots. Reduce the correction to bring it back to the target.</div>
   <svg viewBox="0 0 420 182" role="img" aria-label="Two horizontal bars show the first and second plans against a target of one centimeter">
-    <rect x="218" y="24" width="8" height="125" fill="#daeee2"/>
-    <path d="M222 22V150" stroke="#08764c" stroke-dasharray="3 3"/>
-    <text x="222" y="15" text-anchor="middle" fill="#08764c">Target · 1 cm</text>
+    <rect x="218" y="24" width="8" height="125" fill="#fff2b3"/>
+    <path d="M222 22V150" stroke="#333333" stroke-dasharray="3 3"/>
+    <text x="222" y="15" text-anchor="middle" fill="#333333">Target · 1 cm</text>
     <text x="18" y="43">First plan</text>
-    <rect id="first" x="18" y="50" width="204" height="18" fill="#178361"/>
+    <rect id="first" x="18" y="50" width="204" height="18" fill="var(--brand-red)"/>
     <text id="v1" x="230" y="64">1.00</text>
     <text x="18" y="99">Second plan</text>
-    <g id="second" visibility="hidden">
-      <rect id="kept" x="18" y="106" height="18" fill="#88a4bd"/>
-      <rect id="added" y="106" height="18" fill="#178361"/>
+    <g id="second">
+      <rect id="kept" x="18" y="106" height="18" fill="var(--gold)"/>
+      <rect id="added" y="106" height="18" fill="var(--brand-red)"/>
       <text id="v2" y="120"/>
     </g>
     <path d="M18 146H386" stroke="#adb6be"/>
-    <rect x="18" y="161" width="12" height="12" fill="#88a4bd"/><text x="35" y="172">Retained</text>
-    <rect x="125" y="161" width="12" height="12" fill="#178361"/><text x="142" y="172">New command</text>
+    <rect x="18" y="161" width="12" height="12" fill="var(--gold)"/><text x="35" y="172">Retained</text>
+    <rect x="125" y="161" width="12" height="12" fill="var(--brand-red)"/><text x="142" y="172">New command</text>
   </svg>
-  <div class="slider"><label for="gain">Strength</label><input type="range" min="0" max="100" value="100" step="2.5" id="gain" disabled/><output for="gain">100%</output></div>
-  <div class="tools"><button class="secondary" disabled>Show calculation</button><button class="reset">Reset</button></div>
+  <div class="slider"><label for="gain">Strength</label><input type="range" min="0" max="100" value="100" step="2.5" id="gain"/><output for="gain">100%</output></div>
+  <div class="tools"><button class="secondary">Show calculation</button><button class="reset">Reset</button></div>
   <p class="calc" hidden></p>
-  <a hidden href="#choose">Next · Pick a checkpoint ↓</a>
-  <figcaption>Illustrative two-plan model. The paper reports 58–86% retention and a 0.625 scale factor. This example uses 60% to explain the arithmetic. It does not reproduce a measured trajectory.</figcaption>
+  <a href="#padding">Next · Remove noisy inputs ↓</a>
+  <figcaption>The 60% carryover is chosen for illustration. It makes 62.5% the exact correction here. The agent selected the same scale through rollout checks on the actual policy; this diagram is not a measured trajectory.</figcaption>
 </figure>
 <script>
 {
 const lab=document.querySelector('#tune')!;
 const slider=lab.querySelector('input')!;
-const choices=lab.querySelectorAll<HTMLButtonElement>('.predict button');
-const hint=lab.querySelector<HTMLButtonElement>('.tools:not(.predict) .secondary')!;
+const hint=lab.querySelector<HTMLButtonElement>('.tools .secondary')!;
 const calc=lab.querySelector<HTMLElement>('.calc')!;
-const next=lab.querySelector('a')!;
 const message=lab.querySelector('.feedback')!;
-const start=message.textContent;
 function update(){
   const k=Number(slider.value)/100;
   const end=1.6*k;
@@ -53,23 +47,13 @@ function update(){
   message.textContent=end===1?'On target. The arm keeps 0.375 cm and adds 0.625 cm. The smaller command lands exactly at 1 cm.':
     end>1?'Overshoot of '+error+' cm. Reduce the strength until the second bar reaches the target.':
     'Short by '+error+' cm. Increase the strength until the second bar reaches the target.';
-  if(end===1){next.hidden=false;document.dispatchEvent(new CustomEvent('experiment',{detail:{id:'tune',done:true}}))}
 }
-choices.forEach((button,i)=>button.onclick=()=>{
-  choices.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-  slider.disabled=hint.disabled=false;slider.value='100';
-  lab.querySelector('#second')!.setAttribute('visibility','visible');
-  update();
-  message.textContent=(i===2?'Correct. ':'It goes past the target. ')+'The arm keeps 0.60 cm and adds 1 cm. Now tune the strength to land at 1 cm.';
-});
 slider.oninput=update;
 hint.onclick=()=>{calc.hidden=!calc.hidden;hint.textContent=calc.hidden?'Show calculation':'Hide calculation'};
 lab.querySelector<HTMLButtonElement>('.reset')!.onclick=()=>{
-  choices.forEach(b=>b.setAttribute('aria-pressed','false'));
-  slider.value='100';update();slider.disabled=hint.disabled=true;
-  lab.querySelector('#second')!.setAttribute('visibility','hidden');
-  hint.textContent='Show calculation';calc.hidden=next.hidden=true;message.textContent=start;
-  document.dispatchEvent(new CustomEvent('experiment',{detail:{id:'tune',done:false}}));
+  slider.value='100';update();
+  hint.textContent='Show calculation';calc.hidden=true;
 };
+update();
 }
 </script>

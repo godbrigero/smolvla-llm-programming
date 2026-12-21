@@ -1,44 +1,44 @@
 ---
 import {paper} from '../site.js';
 const rows=[
-  ['Original',8,7,'0.85','The starting policy lifted the block in one quarter of all held-out trials.'],
-  ['Padding',15,14,'0.18','Ignoring the padded inputs produced the largest drop in jitter and added 14 successful grasps overall.'],
-  ['Roll + geometry',19,20,'0.20','The wrist and geometry edits added ten more successful grasps overall.'],
-  ['Position',24,25,'0.22','The position checkpoint reached 49 successes overall for the first time.'],
-  ['Closing',24,25,'0.23','The closing checkpoint left both held-out counts unchanged.'],
-  ['Final',25,24,'0.21','The final policy lifted the block 34 more times than the original across the two lighting conditions.']
+  ['Original',8,7,'The starting policy lifted the block in one quarter of all reserved-suite episodes.'],
+  ['Padding',15,14,'The padding checkpoint scored 29/60, compared with 15/60 for the original.'],
+  ['Roll + geometry',19,20,'The cumulative roll-and-geometry checkpoint scored 39/60, compared with 29/60 after padding.'],
+  ['Position',24,25,'The position checkpoint reached 49 successes overall for the first time.'],
+  ['Closing',24,25,'The closing checkpoint left both reserved-suite counts unchanged.'],
+  ['Final',25,24,'The final policy lifted the block 34 more times than the original across the two lighting conditions.']
 ] as const;
 ---
 <figure id="choose" class="panel results lab">
-  <div class="label">Experiment 3 of 3 · Model selection</div>
-  <h4>Which checkpoint would you keep?</h4>
-  <div class="prompt">First, choose the row with the lowest jitter. Use the rightmost column.</div>
+  <div class="label">Recorded results · Cumulative checkpoints</div>
+  <h4>Explore the edit chain</h4>
+  <div class="prompt">Select any checkpoint to see its result. Switch lighting conditions to compare the same 30 placements.</div>
 
   <div class="tabs" role="group" aria-label="Lighting condition">
     {['Combined','Shadows on','Shadows off'].map((t,i)=><button aria-pressed={i===0}>{t}</button>)}
   </div>
-  <div class="row heading"><span>Checkpoint</span><span>Success</span><span>Grasps</span><span>Jitter</span></div>
-  {rows.map(([name,on,off,jitter,info],i)=>
+  <div class="row heading"><span>Checkpoint</span><span>Success</span><span>Grasps</span></div>
+  {rows.map(([name,on,off,info])=>
     <button class="row" data-on={on} data-off={off} data-info={info} aria-pressed="false">
       <span>{name}</span><span class="track"><span style={'width:'+((on+off)/60*100)+'%'}></span></span>
-      <span class="count">{on+off}/60</span><span>{jitter}</span>
+      <span class="count">{on+off}/60</span>
     </button>
   )}
-  <div class="feedback" aria-live="polite">Select any row to test your choice.</div>
-  <div class="tools"><button class="action" hidden>Try the second goal</button><button class="reset">Reset</button><a hidden class="finish" href="#demos">View progress ↑</a></div>
+  <div class="feedback" aria-live="polite">Position, Closing, and Final tie at 49/60 overall. Their outcomes on individual placements can differ.</div>
   <p class="context" hidden></p>
-  <figcaption>Select a checkpoint for context. The lighting filter changes the success counts. The paper reports a single mean jitter value per checkpoint, so that column stays fixed. Lower jitter means smoother commands. <a href={paper+'#page=4'}>Table I</a></figcaption>
+  <p>Separately, mean executed-command jitter fell from 0.848 to 0.216 with shadows and from 0.860 to 0.222 without shadows, comparing the original and final policies. Jitter is measured in actuator-command units.</p>
+  <figcaption>Success counts from <a href={paper+'#page=4'}>Table I</a>. Each checkpoint includes earlier accepted edits. The 30 reserved placements were reused for promotion checks, with one seed.</figcaption>
 </figure>
 <style>
-.row{width:100%;display:grid;grid-template-columns:27% 1fr 16% 12%;align-items:center;text-align:right;padding:10px 6px;font-variant-numeric:tabular-nums;font-size:16px;border-bottom:1px solid #e8e8e8}
+.row{width:100%;display:grid;grid-template-columns:35% 1fr 20%;align-items:center;text-align:right;padding:10px 6px;font-variant-numeric:tabular-nums;font-size:16px;border-bottom:1px solid #e8e8e8}
 .row span:first-child,.heading span:nth-child(2){text-align:left}
-.heading{font-size:14px;color:#606865}
-.track{background:#eef1ef;height:14px}
-.track span{display:block;height:100%;background:#80baa0;transition:width .25s}
-.row[aria-pressed=true],.row:hover{background:var(--mint);color:var(--green)}
-.row[aria-pressed=true] .track span{background:var(--green)}
+.heading{font-size:14px;color:#606060}
+.track{background:#f0efed;height:14px}
+.track span{display:block;height:100%;background:var(--brand-red);transition:width .25s}
+.row[aria-pressed=true],.row:hover{background:var(--surface);color:var(--accent)}
+.row[aria-pressed=true] .track span{background:var(--accent)}
 .results p{font-size:17px;min-height:3em;margin:18px 0 0}
-@media(max-width:530px){.row{grid-template-columns:33% 1fr 19% 14%;font-size:14px;padding-inline:2px}.track{height:10px}}
+@media(max-width:530px){.row{grid-template-columns:42% 1fr 22%;font-size:14px;padding-inline:2px}.track{height:10px}}
 </style>
 <script>
 const filters=document.querySelectorAll('.results .tabs button');
@@ -53,51 +53,10 @@ filters.forEach((b,i)=>b.addEventListener('click',()=>{
   });
 }));
 const lab=document.querySelector('#choose')!;
-const task=lab.querySelector('.prompt')!;
-const initial=task.textContent;
-const response=lab.querySelector('.feedback')!;
-const advance=lab.querySelector<HTMLButtonElement>('.action')!;
-const finish=lab.querySelector<HTMLElement>('.finish')!;
 const context=lab.querySelector<HTMLElement>('.context')!;
-let stage=1;
-function clearRows(){
-  checkpoints.forEach(t=>t.setAttribute('aria-pressed','false'));
-  context.hidden=true;
-}
-checkpoints.forEach((row,i)=>row.onclick=()=>{
+checkpoints.forEach(row=>row.onclick=()=>{
   checkpoints.forEach(t=>t.setAttribute('aria-pressed',String(t===row)));
   context.hidden=false;
   context.textContent=row.dataset.info!;
-  const n=Number(row.dataset.on)+Number(row.dataset.off);
-  if(stage===1){
-    response.textContent=i===1?'Yes. Padding has the lowest jitter (0.18), but it succeeds in only 29 of 60 trials.':'This checkpoint has jitter of '+row.lastElementChild!.textContent+'. Look for a smaller number.';
-    advance.hidden=i!==1;
-  } else if(stage===2){
-    if(i===5){
-      stage=3;
-      response.textContent='Exactly. Position, Closing and Final all reach 49/60. Final has the lowest jitter of those three (0.21).';
-      finish.hidden=false;
-      document.dispatchEvent(new CustomEvent('experiment',{detail:{id:'choose',done:true}}));
-      task.textContent='Both goals complete. Try comparing the top three with shadows on and off.';
-    }else{
-      response.textContent=n<49?'This policy gets '+n+'/60 overall. Look for a higher combined count.':'That ties for the highest success count. Which other 49/60 row has lower jitter?';
-    }
-  }else{
-    response.textContent='Across both lighting conditions, this checkpoint scored '+n+'/60 with jitter of '+row.lastElementChild!.textContent+'.';
-  }
 });
-advance.onclick=()=>{
-  stage=2;advance.hidden=true;clearRows();
-  (filters[0] as HTMLButtonElement).click();
-  task.textContent='Now maximize combined success. If several checkpoints tie, pick the one with the lowest jitter.';
-  response.textContent='Select a row using both columns. This goal always uses all 60 trials.';
-  checkpoints[0].focus({preventScroll:true});
-};
-lab.querySelector<HTMLButtonElement>('.reset')!.onclick=()=>{
-  stage=1;clearRows();task.textContent=initial;
-  response.textContent='Select any row to test your choice.';
-  advance.hidden=finish.hidden=true;
-  (filters[0] as HTMLButtonElement).click();
-  document.dispatchEvent(new CustomEvent('experiment',{detail:{id:'choose',done:false}}));
-};
 </script>

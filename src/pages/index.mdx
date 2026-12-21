@@ -1,7 +1,7 @@
 ---
 layout: ../layouts/Site.astro
 title: "Patch, Don’t Retrain: Can LLM Agents Program the Weights of a Complex Robot Policy?"
-description: Compare SmolVLA grasps before and after ten direct weight edits and explore how the patches changed success and jitter.
+description: Can agents diagnose robot failures and repair a learned policy through direct weight edits? Explore the SmolVLA experiments and their limits.
 ---
 import Guide from '../components/Guide.astro'
 import Align from '../components/Align.astro'
@@ -13,9 +13,9 @@ import { home, paper } from '../site.js'
 
 <aside>
   <b>TL;DR</b>
-  <p>A robot arm sees a yellow block, closes its gripper slightly off center and pushes the block away. Can an LLM agent fix the grasp by editing the robot’s neural network directly?</p>
-  <p>In simulation, ten patches changed about <strong>0.5% of SmolVLA’s weights</strong> without backpropagation. Successful grasps rose from <strong>15 to 49 out of 60 held-out trials</strong>. Mean action jitter fell from 0.85 to 0.21.</p>
-  <p>The edits helped the robot use information it already had. They gave no clear improvement when the robot had to pick up a cup by its handle.</p>
+  <p>Can an LLM agent use a robot’s failures to decide which policy weights to change—and test whether those changes repair the behavior? We study this question on a 450-million-parameter VLA policy that performs its trained task unreliably. Specifically, we use a SmolVLA policy that can grasp a block but often produces jittery motion, misaligns its wrist, or closes its gripper off center.</p>
+  <p>We find that a frontier LLM agent can repair the policy’s grasping behavior in simulation through <strong>ten weight-editing “patches”</strong>, changing about <strong>0.5% of the model’s parameters</strong> without backpropagation. Successful grasps rose from <strong>15 to 49 out of 60 evaluation episodes</strong>. Mean action jitter fell approximately fourfold.</p>
+  <p>Attempts to reach beyond the trained workspace or acquire a new grasping behavior did not meet the evaluation criteria. These tasks test whether edits can extend the policy beyond the block-grasping behavior learned during training. The results motivate a hypothesis: direct editing may work best when the policy already partly expresses the required skill.</p>
 </aside>
 
 <Guide />
@@ -24,47 +24,65 @@ import { home, paper } from '../site.js'
 
 <h2 id="grasp">What counts as a successful grasp?</h2>
 
-The researchers started with a 450-million-parameter SmolVLA model fine-tuned on 20 demonstrations. In the MuJoCo simulator, an SO-101 arm had to lift a yellow block **five centimeters** and hold it there for **one second**.
+The agent started with a 450-million-parameter SmolVLA model fine-tuned on 20 demonstrations. In the MuJoCo simulator, an SO-101 arm had to lift a yellow block five centimeters and hold it there for one second.
 
-The arm plans 50 actions at a time. As it moves, the camera sees a new scene, and the next plan starts from a different position. A small error in the first plan can change every plan that follows.
+We evaluate the policy with the simulator’s rendered shadows enabled and disabled. This changes the camera images while keeping the block placements and task the same.
 
-That feedback makes a repair hard to verify. A smoother command on a recorded image tells us little about whether the fingers will actually close around the block. The agents had to run the robot again.
+The policy predicts 50-action chunks, executes each chunk open loop, then replans from a new observation. Weight edits can change the states visited and the inputs to subsequent predictions. The agents therefore evaluated candidate repairs in closed-loop rollouts to test whether offline action improvements translated into successful grasps.
 
-<h2 id="patches">How do you edit a grasp?</h2>
+<h2 id="patches">How does the agent edit a grasp?</h2>
 
-A lead agent identified failures and assigned them to builders. Each builder proposed a change to the existing weights. An independent checker tried to disprove the builder’s claim on other placements. The lead then chose which patches to keep.
+We supplied a trained checkpoint, simulator, editing tools, and a library of strategies from earlier experiments. A lead agent assigned failure hypotheses to builder agents, who chose which weights to change, constructed edits, and tested the resulting policies. A fresh checker agent challenged each builder’s claim. The lead agent then chose which edited policy to keep as the starting point for the next round. The agents could collect simulation observations and fit simple probes to identify task-relevant information in the model’s internal features, without additional demonstrations or gradient-based policy training.
 
-Over four days, the agents proposed **66 candidate patches** across eleven rounds. Ten made it into the final policy. Three discoveries explain much of the difference.
+The agents save each edit as a small program, so the final policy can be reproduced by applying the accepted edits in order. They keep notes on what worked, what failed, and what they learned about the model, and use those notes to guide later edits. The robot runs the edited policy directly, with no change to its architecture.
 
-### 1. Why did the wrist shake?
+The agents proposed **66 candidate patches**. Ten made it into the final policy. Three examples show how they diagnosed and repaired failures.
 
-The model reads 32 action channels, but only six carried supervised actions during training. The remaining 26 started as noise. The model kept reading those channels as it refined its plan. The first patch zeroed the weights that read them.
+### 1. Repairing grasp orientation
 
-<Padding />
+**Failure.** The agents found that the gripper often approached the wrong pair of block faces. The block measured 3.49 × 2.86 cm, and successful grasps closed across its narrower dimension.
 
-### 2. Which sides should the fingers grip?
+**Finding.** A classifier could identify the correct face pair from the model’s visual features with 99% cross-validated accuracy. But swapping that internal signal changed the predicted wrist command by only about one seventh of the correction needed. The information was available, but had too little influence on the action.
 
-The “cube” was actually a **3.49 × 2.86 cm** block. Successful grasps closed across a particular pair of faces. A simple classifier could identify the face pair from the model’s visual features with 99% cross-validated accuracy. Yet a quarter turn of the block produced only about one seventh of the wrist rotation needed.
+**Edit and check.** An initial edit improved offline wrist predictions but disrupted other joints. The agents then changed existing attention weights to pass the orientation signal into the action module and adjusted existing feed-forward units to correct wrist roll. After a follow-up edit, wrong-face choices in the first action chunk fell from 18 to 6 out of 160 fresh placements.
+
+**Illustration.** The demo below shows the geometric goal of this edit: aligning the fingers with the correct faces. In the experiment, the edited policy had to choose this alignment from camera images.
 
 <Align />
 
-The agents routed that orientation signal into the part of the network controlling wrist roll. After a follow-up edit, the arm chose the wrong faces in the first action chunk on **6 of 160** fresh placements, down from **18 of 160**.
+### 2. Correcting position without overshoot
 
-### 3. Why did the correction go too far?
+**Failure.** Even when the wrist selected the correct faces, the fingers could still miss the block sideways.
 
-The grasp point sits 1.2 cm away from the wrist’s rotation axis. Turning the wrist also moves the fingers sideways. A builder compensated for that displacement, but the checker saw the arm overshoot.
+**Finding.** The agents traced part of this error to geometry: the grasp point lies 1.2 cm from the wrist’s rotation axis. Correcting wrist orientation therefore also moves the fingers sideways.
+
+**Edit and check.** A builder agent changed weights in four existing feed-forward units to compensate for this displacement. A checker then found overshoot in closed-loop rollouts: part of the correction persisted into the next action chunk, where it was applied again. The lead agent reduced the correction to 62.5% of its original strength. The combined orientation-and-geometry edits reached 39/60 reserved successes, compared with 29/60 after the padding edit. [See the checker’s test in Figure 6.](https://arxiv.org/pdf/2612.10458#page=5)
+
+**Illustration.** The demo below shows why repeating a correction can cause overshoot and why reducing its strength can help. The agent made this adjustment by scaling weights in the policy; the slider illustrates the effect.
 
 <Tune />
 
-The robot retained some of the previous correction each time it replanned. Applying the full offset again made the corrections accumulate. The lead scaled the patch to **62.5%** of its original strength. [See the checker’s test in Figure 6.](https://arxiv.org/pdf/2612.10458#page=5)
+### 3. Removing action jitter
 
-<h2 id="results">Which patches made a difference?</h2>
+**Failure.** The wrist oscillated as the arm approached the block. The agent investigated whether noise inside the action-generation process was contributing to this motion.
 
-The researchers reserved 30 block placements for evaluation. They tried each one twice, once with shadows and once without. Explore the checkpoints below to see when the gains appeared.
+**Finding.** The model used 32 action channels, but only six had supervised targets for this robot. Noisy values in the other 26 channels were fed back into the model at each step of action generation and could affect the six commanded outputs.
+
+**Edit and check.** The agent set the 26 corresponding input columns of one weight matrix to zero. This removed that route for noise to enter the action module. Executed-command jitter fell from 0.847 to 0.169 on 20 shadow-on selection rollouts; success on the reserved suite rose from 15/60 to 29/60.
+
+**Illustration.** Toggle the patch below to see which connections the agent removed and the measured before-and-after results.
+
+<Padding />
+
+<h2 id="results">How did performance change along the edit chain?</h2>
+
+We report results on 30 reserved block placements evaluated with shadows on and off, using one seed. The agents used this same suite over successive rounds to decide which edited policies to keep. These are development results on a repeated check suite, rather than an untouched final test.
+
+Each row below is a cumulative checkpoint descended from the previous one. The differences show where performance changed along the chain; they do not isolate each edit’s contribution. A leave-one-edit-out ablation remains to be done.
 
 <Results />
 
-The last three checkpoints all scored **49/60**. The total hides a small difference. The final policy gained one success with shadows on and lost one with shadows off, compared with the previous checkpoint.
+The last three checkpoints all scored **49/60**, although some individual placements changed outcome. These counts do not establish a statistically significant difference between those checkpoints.
 
 <figure>
   <a href={home+'outcomes.png'}><img src={home+'outcomes.png'} loading="lazy" width="1270" height="565" alt="Block placements before and after editing. The edited policy succeeds under both lighting conditions at many more positions, but failures remain near the edges and center."/></a>
@@ -73,11 +91,11 @@ The last three checkpoints all scored **49/60**. The total hides a small differe
 
 <h2 id="limits">What couldn’t the agents fix?</h2>
 
-The arm still missed blocks beyond its trained workspace. With a cup, the researchers found no clear evidence that the edits improved handle grasps. Their hypothesis is that editing works best when the model already contains the information and movements the task requires.
+The agents did not reliably extend the policy beyond its trained workspace or enable a new grasping behavior. We hypothesize that editing works best when the model already contains the information and movements the task requires.
 
-A small hardware trial produced some grasps where the original policy missed. The **49/60** result comes from simulation, with one seed and one starting checkpoint. The study leaves open how well the method generalizes and whether it costs less than fine-tuning.
+We conducted a small, non-randomized hardware trial that combined policy edits with calibration changes and produced some grasps where the original policy missed. It does not isolate the contribution of weight editing. The **49/60** result comes from simulation, with one seed and one starting checkpoint. We have not yet established how well the method generalizes or whether it costs less than fine-tuning.
 
 <details>
   <summary>How much computation did the search use?</summary>
-  <p>The authors report about 22.7 million tokens and 1,100 simulated evaluation episodes. The search used Claude Opus 5.5 and roughly 40 sub-agents and checkers. A direct comparison with fine-tuning at the same budget is planned.</p>
+  <p>The agent-driven search used about 22.7 million tokens and 1,100 simulated evaluation episodes, with Claude Opus 5.5 and roughly 40 sub-agents and checkers. We plan a direct comparison with fine-tuning at the same budget.</p>
 </details>
